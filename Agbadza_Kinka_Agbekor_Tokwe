@@ -1,0 +1,212 @@
+import processing.sound.*;
+
+// Sound objects
+final int NUM_INSTR = 4; // bell + 3 drums
+SinOsc[] osc = new SinOsc[NUM_INSTR];
+Env[] env = new Env[NUM_INSTR];
+float[] freq = new float[NUM_INSTR];
+
+// Instrument indexes
+final int INST_BELL = 0;
+final int INST_DRUM1 = 1;
+final int INST_DRUM2 = 2;
+final int INST_MASTER = 3;
+
+// Pattern index
+int currentPatternIndex = 0;
+
+// Timing
+long lastPulseTime = 0;
+int currentPulse = 0;
+boolean isPlaying = false;
+
+// -----------------------------------
+// Pattern Class
+// -----------------------------------
+class RhythmPattern {
+  String name;
+  int pulsesPerCycle;
+  int pulsesPerBeat;
+  float bpm;
+  boolean[][] steps;  
+
+  RhythmPattern(String name, int pulsesPerCycle, int pulsesPerBeat, float bpm, int instrumentCount) {
+    this.name = name;
+    this.pulsesPerCycle = pulsesPerCycle;
+    this.pulsesPerBeat = pulsesPerBeat;
+    this.bpm = bpm;
+    steps = new boolean[instrumentCount][pulsesPerCycle];
+  }
+
+  float pulseDurationMs() {
+    float pulsesPerMinute = bpm * pulsesPerBeat;
+    return 60000.0f / pulsesPerMinute;
+  }
+}
+
+RhythmPattern[] patterns;
+
+// -----------------------------------
+// SETUP
+// -----------------------------------
+void setup() {
+  size(800, 300);
+  textFont(createFont("Monospaced", 16));
+
+  initSound();
+  initPatterns();
+  lastPulseTime = millis();
+}
+
+void draw() {
+  background(10);
+  fill(235);
+
+  RhythmPattern pat = patterns[currentPatternIndex];
+
+  text("West African Rhythm Simulator (Sound library)", 20, 20);
+  text("Current pattern: " + pat.name, 20, 50);
+  text("BPM: " + pat.bpm + "   Pulses: " + pat.pulsesPerCycle, 20, 80);
+
+  text("Controls:", 20, 120);
+  text("SPACE  = Play/Stop", 20, 150);
+  text("1 = Agbadza | 2 = Kinka | 3 = Agbekor | 4 = Tokoe", 20, 180);
+
+  // pulse marker
+  if (isPlaying) {
+    float x = map(currentPulse, 0, pat.pulsesPerCycle, 40, width - 40);
+    ellipse(x, height - 40, 15, 15);
+  }
+
+  // timing
+  if (isPlaying) {
+    float pulseDur = pat.pulseDurationMs();
+    if (millis() - lastPulseTime >= pulseDur) {
+      lastPulseTime += (long)pulseDur;
+      triggerPulse(pat, currentPulse);
+
+      currentPulse++;
+      if (currentPulse >= pat.pulsesPerCycle) {
+        currentPulse = 0;
+      }
+    }
+  }
+}
+
+// -----------------------------------
+// KEYBOARD CONTROLS
+// -----------------------------------
+void keyPressed() {
+  if (key == ' ') {
+    isPlaying = !isPlaying;
+    lastPulseTime = millis();
+  }
+  if (key == '1') selectPattern(0);
+  if (key == '2') selectPattern(1);
+  if (key == '3') selectPattern(2);
+  if (key == '4') selectPattern(3);
+}
+
+void selectPattern(int idx) {
+  currentPatternIndex = idx;
+  currentPulse = 0;
+  lastPulseTime = millis();
+}
+
+// -----------------------------------
+// SOUND INIT (no MIDI at all)
+// -----------------------------------
+void initSound() {
+  // simple frequencies: bell high, drums lower
+  freq[INST_BELL]   = 1400; 
+  freq[INST_DRUM1]  = 500;
+  freq[INST_DRUM2]  = 250;
+  freq[INST_MASTER] = 800;
+
+  for (int i = 0; i < NUM_INSTR; i++) {
+    osc[i] = new SinOsc(this);
+    env[i] = new Env(this);
+  }
+}
+
+// -----------------------------------
+// PATTERN DEFINITIONS
+// -----------------------------------
+void initPatterns() {
+  patterns = new RhythmPattern[4];
+
+  // 1. AGBADZA (12/8)
+  RhythmPattern agbadza = new RhythmPattern("Agbadza (12/8)", 12, 3, 120, NUM_INSTR);
+
+  setHits(agbadza, INST_BELL,   new int[]{0,2,4,5,7,9,11});
+  setHits(agbadza, INST_DRUM1,  new int[]{1,4,7,10});
+  setHits(agbadza, INST_DRUM2,  new int[]{0,3,6,9});
+  setHits(agbadza, INST_MASTER, new int[]{0,6});
+
+  patterns[0] = agbadza;
+
+  // 2. KINKA (16-pulse)
+  RhythmPattern kinka = new RhythmPattern("Kinka (16-pulse)", 16, 4, 110, NUM_INSTR);
+
+  setHits(kinka, INST_BELL,   new int[]{0,3,6,7,10,12,15});
+  setHits(kinka, INST_DRUM1,  new int[]{2,6,10,14});
+  setHits(kinka, INST_DRUM2,  new int[]{0,4,8,12});
+  setHits(kinka, INST_MASTER, new int[]{0});
+
+  patterns[1] = kinka;
+
+  // 3. AGBEKOR (12/8)
+  RhythmPattern agbekor = new RhythmPattern("Agbekor (12/8)", 12, 3, 96, NUM_INSTR);
+
+  setHits(agbekor, INST_BELL,   new int[]{0,2,4,5,7,9,11});
+  setHits(agbekor, INST_DRUM1,  new int[]{1,4,6,8,10});
+  setHits(agbekor, INST_DRUM2,  new int[]{0,3,6,9});
+  setHits(agbekor, INST_MASTER, new int[]{0,4,8});
+
+  patterns[2] = agbekor;
+
+  // 4. TOKOE (16-pulse)
+  RhythmPattern tokoe = new RhythmPattern("Tokoe (16-pulse)", 16, 4, 120, NUM_INSTR);
+
+  setHits(tokoe, INST_BELL,   new int[]{0,3,5,8,11,13});
+  setHits(tokoe, INST_DRUM1,  new int[]{2,6,10,14});
+  setHits(tokoe, INST_DRUM2,  new int[]{0,4,8,12});
+  setHits(tokoe, INST_MASTER, new int[]{0,8});
+
+  patterns[3] = tokoe;
+}
+
+// -----------------------------------
+// HELPERS
+// -----------------------------------
+void setHits(RhythmPattern pat, int inst, int[] pulses) {
+  for (int p : pulses) {
+    if (p >= 0 && p < pat.pulsesPerCycle) {
+      pat.steps[inst][p] = true;
+    }
+  }
+}
+
+void triggerPulse(RhythmPattern pat, int pulseIndex) {
+  for (int inst = 0; inst < NUM_INSTR; inst++) {
+    if (pat.steps[inst][pulseIndex]) {
+      playHit(inst);
+    }
+  }
+}
+
+// short percussive “hit”
+void playHit(int inst) {
+  float attack  = 0.001;
+  float sustain = 0.03;
+  float release = 0.07;
+  float amp;
+
+  if (inst == INST_BELL)       amp = 0.5;
+  else if (inst == INST_MASTER) amp = 0.45;
+  else                          amp = 0.4;
+
+  osc[inst].freq(freq[inst]);
+  osc[inst].play();
+  env[inst].play(osc[inst], attack, sustain, release, amp);
+}
